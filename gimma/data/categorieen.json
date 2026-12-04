@@ -1,0 +1,24 @@
+{
+  "uitleg": "Lijst van alle categorieën. Een CSV aanpassen kan altijd: de app leest de namen en niveaus zelf in. Voeg je een nieuw CSV-bestand toe, zet het dan hier ook bij.",
+  "groepen": [
+    {
+      "titel": "Sport",
+      "categorieen": [
+        { "id": "voetbal", "naam": "Voetbal", "bestand": "Sport/voetbal.csv" },
+        { "id": "wielrennen", "naam": "Wielrennen", "bestand": "Sport/wielrennen.csv" },
+        { "id": "basketbal", "naam": "Basketbal", "bestand": "Sport/basketbal.csv" },
+        { "id": "tennis", "naam": "Tennis", "bestand": "Sport/tennis.csv" },
+        { "id": "f1", "naam": "F1", "bestand": "Sport/f1.csv" },
+        { "id": "golf", "naam": "Golf", "bestand": "Sport/golf.csv" },
+        { "id": "overige", "naam": "Overige sporten", "bestand": "Sport/overige.csv" }
+      ]
+    },
+    {
+      "titel": "Overig",
+      "categorieen": [
+        { "id": "entertainment", "naam": "Entertainment", "bestand": "Overig/entertainment.csv" },
+        { "id": "politiek", "naam": "Politiek & invloedrijk", "bestand": "Overig/politiek_invloedrijk.csv" }
+      ]
+    }
+  ]
+}
