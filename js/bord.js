@@ -173,7 +173,7 @@ const Bord = (function () {
       t.soort = t.nr === 0 ? 'start' : t.nr === N - 1 ? 'finish' : hoeken.indexOf(t.nr) >= 0 ? 'hoek' : 'gewoon';
       t.teams = [];
     });
-    (opties.teams || []).forEach(tm => tegels[Math.min(N - 1, Math.max(0, tm.tegel))].teams.push(tm));
+    (opties.teams || []).filter(tm => !tm.verborgen).forEach(tm => tegels[Math.min(N - 1, Math.max(0, tm.tegel))].teams.push(tm));
 
     function tekenTegel(t) {
       const p = P(t.u, t.v);
@@ -212,8 +212,48 @@ const Bord = (function () {
     gesorteerd.filter(t => t.v <= 0).forEach(tekenTegel);
   }
 
+
+  /* ---------- 7. Vloeiend lopen ----------
+     De pion loopt in één beweging over de tegels: rustig op gang komen,
+     een klein hupje per tegel, een beetje heen-en-weer wiebelen, en
+     rustig afremmen. Daarna wordt het bord weer normaal getekend.
+     opties = zelfde als bij teken(); team = de pion die loopt. */
+  function loop(svg, opties, team, van, naar) {
+    return new Promise(klaar => {
+      const N = opties.N, res = maakTegels(N), tegels = res.tegels;
+      van = Math.min(N - 1, van); naar = Math.min(N - 1, naar);
+      const stappen = naar - van;
+      if (stappen <= 0) { klaar(); return; }
+      const pionMaat = Math.max(0.65, Math.min(1, res.straal / 3.1));
+      // bord tekenen zonder deze pion, de lopende pion komt er los bovenop
+      teken(svg, Object.assign({}, opties, { teams: opties.teams.map(t => t === team ? Object.assign({}, t, { verborgen: true }) : t) }));
+      const laag = el('g', {}, svg.querySelector('g.spelstand'));
+      const perTegel = stappen > 12 ? 190 : 280;            // milliseconden per tegel
+      const duur = perTegel * stappen;
+      const zacht = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;   // rustig begin en eind
+      const begin = performance.now();
+      function beeld(nu) {
+        const f = Math.min(1, (nu - begin) / duur);
+        const pos = van + zacht(f) * stappen;                 // waar op de route (bijv. 3.4 = tussen tegel 3 en 4)
+        const i = Math.min(N - 2, Math.floor(pos)), deel = pos - i;
+        const a = tegels[i], c = tegels[i + 1];
+        const p = P(a.u + (c.u - a.u) * deel, a.v + (c.v - a.v) * deel);   // tussenpunt in veldmeters, dus perspectief klopt
+        const hup = Math.sin(Math.PI * (pos - Math.floor(pos))) * 7 * p.s; // hupje per tegel
+        const wiebel = Math.sin(Math.PI * pos) * 6;                          // links-rechts wiebelen
+        const schaal = Math.max(0.26, p.s * 0.45) * pionMaat * 1.15;
+        laag.innerHTML = '';
+        el('ellipse', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), rx: (24 * schaal * (1 - hup / 40)).toFixed(1), ry: (9 * schaal).toFixed(1), fill: '#000000', opacity: 0.3 }, laag);
+        const g = el('g', { transform: 'translate(' + p.x.toFixed(1) + ' ' + (p.y - hup).toFixed(1) + ') rotate(' + wiebel.toFixed(1) + ')' }, laag);
+        tekenPion(g, team, 0, 0, schaal);
+        if (f < 1) requestAnimationFrame(beeld);
+        else klaar();
+      }
+      requestAnimationFrame(beeld);
+    });
+  }
+
   // aantal tegels per zijde, zodat het hoekenbaantje bij Regels precies gelijk loopt met het bord
   function perZijde(N) { return verdeel(N, STUKKEN.map(g => g.lengte)); }
 
-  return { teken: teken, maakTegels: maakTegels, perZijde: perZijde };
+  return { teken: teken, loop: loop, maakTegels: maakTegels, perZijde: perZijde };
 })();

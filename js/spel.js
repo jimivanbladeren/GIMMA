@@ -45,7 +45,7 @@
     const vrij = Pop.LIJST.filter(p => bezet.indexOf(p.id) < 0);
     const pop = vrij[0] || Pop.LIJST[i % Pop.LIJST.length];
     const vrijeKleur = TEAMKLEUREN.find(k => !IN || IN.teams.every(t => t.kleur !== k)) || TEAMKLEUREN[i % 8];
-    return { naam: pop.team, eigenNaam: false, soort: pop.id, kleur: vrijeKleur, spelers: [] };
+    return { naam: '', soort: pop.id, kleur: vrijeKleur, spelers: [] };
   }
   function standaardInstellingen() {
     IN = { teams: [], keuze: {}, namen: 5, tijd: 30, tegels: 30, hoeken: null };
@@ -66,22 +66,20 @@
       kaart.innerHTML =
         '<div class="teamrij">' +
           '<div class="avatar"></div>' +
-          '<input aria-label="Naam team ' + (i + 1) + '" maxlength="24" value="' + esc(team.naam) + '">' +
+          '<input aria-label="Naam team ' + (i + 1) + '" placeholder="Team ' + (i + 1) + '" maxlength="24" value="' + esc(team.naam) + '">' +
           '<button class="wissel">Wissel</button>' +
           (IN.teams.length > 1 ? '<button class="weg" aria-label="Verwijder team">×</button>' : '') +
         '</div>' +
         '<div class="spelers"></div>';
       avatarIn(kaart.querySelector('.avatar'), team, 40);
       const invoer = kaart.querySelector('input');
-      invoer.addEventListener('input', () => { team.naam = invoer.value; team.eigenNaam = true; bewaarIn(); });
-      invoer.addEventListener('blur', () => { if (!invoer.value.trim()) { team.naam = Pop.zoek(team.soort).team; team.eigenNaam = false; invoer.value = team.naam; bewaarIn(); } });
+      invoer.addEventListener('input', () => { team.naam = invoer.value; bewaarIn(); });
       // Wissel: volgend poppetje dat nog niet bij een ander team hoort
       kaart.querySelector('.wissel').addEventListener('click', () => {
         const bezet = IN.teams.filter(t => t !== team).map(t => t.soort);
         let k = Pop.LIJST.findIndex(p => p.id === team.soort);
         do { k = (k + 1) % Pop.LIJST.length; } while (bezet.indexOf(Pop.LIJST[k].id) >= 0);
         team.soort = Pop.LIJST[k].id;
-        if (!team.eigenNaam) team.naam = Pop.LIJST[k].team;
         bewaarIn(); tekenTeams();
       });
       const weg = kaart.querySelector('.weg');
@@ -244,7 +242,7 @@
   /* ---------- 5. Wisselen tussen de setup-schermen ---------- */
   function controleerTeams() {
     if (!IN.teams.length) return 'Voeg minstens één team toe.';
-    IN.teams.forEach(t => { if (!t.naam.trim()) t.naam = Pop.zoek(t.soort).team; });
+    IN.teams.forEach((t, i) => { t.naam = (t.naam || '').trim(); });
     return '';
   }
   function namenInPot() {
@@ -280,7 +278,7 @@
       hoeken: hoekenNu().slice().sort((a, b) => a - b),
       namen: IN.namen, tijd: IN.tijd,
       keuze: JSON.parse(JSON.stringify(IN.keuze)),
-      teams: IN.teams.map(t => ({ naam: t.naam.trim(), soort: t.soort, kleur: t.kleur, spelers: t.spelers.slice(), pos: 0, uitlegger: 0 })),
+      teams: IN.teams.map((t, i) => ({ naam: t.naam.trim() || 'Team ' + (i + 1), soort: t.soort, kleur: t.kleur, spelers: t.spelers.slice(), pos: 0, uitlegger: 0 })),
       beurt: 0, ronde: 1,
       rondeGoed: {},        // team -> aantal goed deze ronde
       geclaimd: {},         // tegelnummer -> team dat de hoek won
@@ -307,14 +305,15 @@
   function heeftVlag(team) {   // voorlopig vlaggetje: staat op of voorbij een nog niet gewonnen hoek
     return mijlpalen().some(m => SPEL.geclaimd[m] === undefined && team.pos >= m);
   }
-  function tekenBord(actief) {
+  function bordOpties(actief) {
     const geclaimd = {};
     Object.keys(SPEL.geclaimd).forEach(t => { geclaimd[t] = SPEL.teams[SPEL.geclaimd[t]].kleur; });
-    Bord.teken($('bord'), {
+    return {
       N: SPEL.N, hoeken: SPEL.hoeken, geclaimd: geclaimd,
       teams: SPEL.teams.map((t, i) => ({ tegel: Math.min(t.pos, SPEL.N - 1), soort: t.soort, kleur: t.kleur, aan: i === actief, vlag: heeftVlag(t) }))
-    });
+    };
   }
+  function tekenBord(actief) { Bord.teken($('bord'), bordOpties(actief)); }
   function uitlegger(team) { return team.spelers.length ? team.spelers[team.uitlegger % team.spelers.length] : null; }
   function toonBeurt() {
     const team = SPEL.teams[SPEL.beurt];
@@ -420,16 +419,16 @@
     bezig = true;
     const nr = SPEL.beurt, team = SPEL.teams[nr], stappen = goed.filter(Boolean).length;
     SPEL.rondeGoed[nr] = stappen;
-    const hadVlag = heeftVlag(team);
     toonScherm('beurt');
     $('startBeurt').disabled = true;
     tekenBord(nr);
     // stap voor stap vooruit lopen (wat voorbij de finish gaat telt mee voor "het verst")
     const doel = team.pos + stappen, zichtbaarDoel = Math.min(doel, SPEL.N - 1);
     await wacht(400);
-    while (team.pos < zichtbaarDoel) { team.pos++; tekenBord(nr); await wacht(stappen > 12 ? 140 : 260); }
+    const opties = bordOpties(nr);
+    await Bord.loop($('bord'), opties, opties.teams[nr], team.pos, zichtbaarDoel);
     team.pos = doel;
-    if (!hadVlag && heeftVlag(team)) { tekenBord(nr); melding(team.naam + ' haalt de hoek! Voorlopig vlaggetje'); }
+    tekenBord(nr);
     if (team.spelers.length) team.uitlegger = (team.uitlegger + 1) % team.spelers.length;
     await wacht(900);
     SPEL.beurt++;
@@ -488,15 +487,13 @@
       const team = SPEL.teams[w.team], finish = w.tegel === SPEL.N - 1;
       const c = CELEB[team.soort] || CELEB.voet;
       $('celebKop').textContent = finish ? team.naam + ' wint GIMMA!' : team.naam + ' pakt de hoek!';
-      $('celebTekst').textContent = finish ? 'Wat een finale. Proost!' : '🍺 ' + team.naam + ' mag een biertje uitdelen aan een tegenstander.';
-      $('celebTekst').style.visibility = 'hidden';
       const knop = $('celebVerder');
       knop.textContent = finish ? 'Bekijk eindstand' : 'Verder';
       knop.classList.add('verborgen');
       document.querySelectorAll('#l-celeb .scene').forEach(s => s.classList.toggle('aan', s.id === c.scene));
       $('l-celeb').classList.add('aan');
       c.speel();
-      setTimeout(() => { $('celebTekst').style.visibility = 'visible'; knop.classList.remove('verborgen'); }, 2600);
+      setTimeout(() => knop.classList.remove('verborgen'), 2600);
       knop.onclick = () => { $('l-celeb').classList.remove('aan'); klaar(); };
     });
   }
@@ -568,6 +565,7 @@
     }
     IN = lees('gimma-instellingen');
     if (!IN || !IN.teams) standaardInstellingen();
+    IN.teams.forEach(t => { if (t.eigenNaam === false) t.naam = ''; delete t.eigenNaam; });
     // nieuwe categorieën (een CSV erbij) krijgen standaard hun eerste twee niveaus
     DATA.forEach(g => g.categorieen.forEach(c => { if (!(c.id in IN.keuze)) IN.keuze[c.id] = beschikbareNiveaus(c).slice(0, 2); }));
     const bewaard = lees('gimma-spel');

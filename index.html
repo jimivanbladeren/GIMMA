@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,6 +21,7 @@
     --kop: 'Lilita One', 'Arial Rounded MT Bold', sans-serif;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   html, body { margin: 0; height: 100%; background: var(--nacht); color: var(--tekst); font-family: Inter, -apple-system, system-ui, sans-serif; }
   body { overscroll-behavior: none; }
   button, input { font-family: inherit; }
@@ -59,6 +60,7 @@
   .avatar { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rand); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; flex-shrink: 0; }
   .teamrij input { flex-grow: 1; min-width: 0; background: var(--nacht); color: var(--tekst); border: 2px solid var(--lijn); border-radius: 10px; padding: 8px 10px; font-size: 16px; font-weight: 600; height: 44px; }
   .wissel { background: transparent; color: var(--geel); border: 2px solid var(--geel); border-radius: 10px; font-size: 13px; font-weight: 600; padding: 0 10px; height: 44px; flex-shrink: 0; }
+  .teamrij input::placeholder { color: #6b7f9e; font-weight: 500; }
   .weg { width: 32px; height: 44px; border: none; background: transparent; color: var(--grijs); font-size: 20px; flex-shrink: 0; padding: 0; }
   .spelers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--nacht); border: 2px solid var(--lijn); border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 14px; min-height: 34px; }
@@ -274,7 +276,6 @@
     <div class="scene" id="scene-basket"><svg viewBox="0 0 380 240"><defs><clipPath id="kc10"><rect x="0" y="0" width="380" height="240" rx="16"/></clipPath><clipPath id="grond10"><rect x="-300" y="-300" width="1000" height="516"/></clipPath></defs><g clip-path="url(#kc10)"><g id="cam10"></g></g></svg></div>
     <div class="scene" id="scene-voertuig"><svg viewBox="0 0 380 240"><defs><clipPath id="kc12"><rect x="0" y="0" width="380" height="240" rx="16"/></clipPath></defs><g clip-path="url(#kc12)"><g id="cam12"></g></g></svg></div>
   </div>
-  <p id="celebTekst"></p>
   <button class="hoofdknop" id="celebVerder">Verder</button>
 </div>
 
