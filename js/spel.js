@@ -131,7 +131,22 @@
   });
 
   /* ---------- 3. Scherm 2: Categorieën ---------- */
+  function tekenVrijgeven() {
+    const aantal = gebruikteNamen().length, knop = $('vrijgeven');
+    knop.dataset.zeker = '';
+    knop.style.borderColor = '';
+    knop.disabled = aantal === 0;
+    knop.style.opacity = aantal ? 1 : 0.4;
+    knop.textContent = aantal ? 'Alle namen weer vrijgeven (' + aantal + ' al geweest)' : 'Nog geen namen geweest';
+  }
+  $('vrijgeven').addEventListener('click', () => {
+    const knop = $('vrijgeven');
+    if (knop.dataset.zeker !== 'ja') { knop.dataset.zeker = 'ja'; knop.textContent = 'Zeker? Tik nog een keer'; knop.style.borderColor = '#e8412f'; return; }
+    geefNamenVrij();
+    tekenVrijgeven();
+  });
   function tekenCats() {
+    tekenVrijgeven();
     const box = $('cats');
     box.innerHTML = '';
     DATA.forEach(groep => {
@@ -582,12 +597,6 @@
         toonBeurt();
       }]
     ] : []).concat([
-      ['Alle namen weer vrijgeven', 'tweedeknop', e => {
-        const knop = e.currentTarget;
-        if (knop.dataset.zeker !== 'ja') { knop.dataset.zeker = 'ja'; knop.textContent = 'Zeker? Tik nog een keer'; knop.style.borderColor = '#e8412f'; return; }
-        geefNamenVrij();
-        knop.textContent = 'Alle namen zijn weer vrij'; knop.disabled = true; knop.style.borderColor = '';
-      }],
       ['Spel stoppen', 'tweedeknop', e => {
         // eerst tikken vraagt bevestiging, nog een keer tikken stopt echt
         const knop = e.currentTarget;
