@@ -238,6 +238,16 @@
   $('r-tijd').addEventListener('input', e => { IN.tijd = Number(e.target.value); $('o-tijd').textContent = IN.tijd + ' sec'; bewaarIn(); });
   $('r-tegels').addEventListener('input', e => { IN.tegels = Number(e.target.value); IN.hoeken = null; $('o-tegels').textContent = IN.tegels; bewaarIn(); tekenBaan(); });
   window.addEventListener('resize', () => { if ($('s-regels').classList.contains('aan')) tekenBaan(); });
+  // − en + knoppen: zet de balk 1 lager of hoger, binnen min en max
+  document.querySelectorAll('.pm').forEach(knop => {
+    knop.addEventListener('click', () => {
+      const schuif = $(knop.dataset.voor);
+      const nieuw = Number(schuif.value) + Number(knop.dataset.stap);
+      schuif.value = Math.min(Number(schuif.max), Math.max(Number(schuif.min), nieuw));
+      // laat de bestaande input-listeners de rest doen (tonen, opslaan, tekenen)
+      schuif.dispatchEvent(new Event('input'));
+    });
+  });
 
   /* ---------- 5. Wisselen tussen de setup-schermen ---------- */
   function controleerTeams() {

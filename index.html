@@ -87,6 +87,8 @@
   .schuifkop label { font-size: 15px; font-weight: 600; }
   .schuifkop output { font-family: var(--kop); font-size: 22px; color: var(--geel); }
   input[type=range] { width: 100%; accent-color: var(--geel); height: 32px; margin: 0; }
+  .schuifrij { display: flex; align-items: center; gap: 10px; }
+  .pm { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; border: 2px solid var(--stippel); background: transparent; color: var(--tekst); font-size: 24px; padding: 0; }
   .baan { position: relative; height: 270px; border-radius: 12px; background: #b8553a; border: 2px solid var(--rand); overflow: hidden; }
   .baan .gras { position: absolute; left: 44px; right: 44px; top: 44px; bottom: 44px; background: #3f9b4a; border-radius: 4px; }
   .baan .lijnen { position: absolute; left: 52px; right: 52px; top: 52px; bottom: 52px; border: 2px solid rgba(255,255,255,0.85); }
@@ -209,11 +211,23 @@
   <h2>Spelregels</h2>
   <div class="blok">
     <div class="schuif"><div class="schuifkop"><label for="r-namen">Namen per kaartje</label><output id="o-namen"></output></div>
-      <input id="r-namen" type="range" min="1" max="20"></div>
+      <div class="schuifrij">
+        <button class="pm" data-voor="r-namen" data-stap="-1" aria-label="Eén minder">−</button>
+        <input id="r-namen" type="range" min="1" max="20">
+        <button class="pm" data-voor="r-namen" data-stap="1" aria-label="Eén meer">+</button>
+      </div></div>
     <div class="schuif"><div class="schuifkop"><label for="r-tijd">Tijd per beurt</label><output id="o-tijd"></output></div>
-      <input id="r-tijd" type="range" min="1" max="120"></div>
+      <div class="schuifrij">
+        <button class="pm" data-voor="r-tijd" data-stap="-1" aria-label="Eén minder">−</button>
+        <input id="r-tijd" type="range" min="1" max="120">
+        <button class="pm" data-voor="r-tijd" data-stap="1" aria-label="Eén meer">+</button>
+      </div></div>
     <div class="schuif"><div class="schuifkop"><label for="r-tegels">Tegels rond het veld</label><output id="o-tegels"></output></div>
-      <input id="r-tegels" type="range" min="6" max="100"></div>
+      <div class="schuifrij">
+        <button class="pm" data-voor="r-tegels" data-stap="-1" aria-label="Eén minder">−</button>
+        <input id="r-tegels" type="range" min="6" max="100">
+        <button class="pm" data-voor="r-tegels" data-stap="1" aria-label="Eén meer">+</button>
+      </div></div>
   </div>
   <div class="blok" style="gap:10px">
     <div class="schuifkop"><span style="font-size:15px;font-weight:600">Hoeken</span><span class="uitleg" id="o-hoeken"></span></div>
