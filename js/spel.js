@@ -48,7 +48,7 @@
     return { naam: '', soort: pop.id, kleur: vrijeKleur, spelers: [] };
   }
   function standaardInstellingen() {
-    IN = { teams: [], keuze: {}, namen: 5, tijd: 30, tegels: 30, hoeken: null };
+    IN = { teams: [], keuze: {}, namen: 5, tijd: 30, tegels: 30, hoeken: null, geluid: true };
     IN.teams.push(nieuwTeam(0, []));
     IN.teams.push(nieuwTeam(1, IN.teams.map(t => t.soort)));
     DATA.forEach(g => g.categorieen.forEach(c => { IN.keuze[c.id] = beschikbareNiveaus(c).slice(0, 2); }));
@@ -279,7 +279,12 @@
 
   /* ---------- 6. Spel starten ---------- */
   let pot = null;
-  function maakSpelPot() { pot = Data.maakPot(DATA, SPEL.keuze, SPEL.gebruikt); }
+  /* Gebruikte namen worden op deze telefoon bewaard, over alle potjes heen.
+     Een naam komt pas terug als alle namen van dat niveau geweest zijn. */
+  function gebruikteNamen() { return lees('gimma-gebruikt') || []; }
+  function bewaarGebruikt() { if (pot) bewaar('gimma-gebruikt', pot.gebruikt()); }
+  function maakSpelPot() { pot = Data.maakPot(DATA, SPEL.keuze, gebruikteNamen()); }
+  function geefNamenVrij() { wis('gimma-gebruikt'); if (SPEL) maakSpelPot(); }
   $('aftrap').addEventListener('click', () => {
     const f = controleerTeams() || controleerCats();
     if (f) { zetFout('regelFout', f); return; }
@@ -293,7 +298,6 @@
       rondeGoed: {},        // team -> aantal goed deze ronde
       geclaimd: {},         // tegelnummer -> team dat de hoek won
       gelijk: [],           // [{ tegel, teams }] gelijkstand die de volgende ronde beslist
-      gebruikt: [],
       klaar: false
     };
     maakSpelPot();
@@ -301,7 +305,7 @@
     houdSchermAan();
     toonBeurt();
   });
-  function bewaarSpel() { if (SPEL) { SPEL.gebruikt = pot ? pot.gebruikt() : SPEL.gebruikt; bewaar('gimma-spel', SPEL); } }
+  function bewaarSpel() { if (SPEL) bewaar('gimma-spel', SPEL); }
 
   // Scherm niet laten uitgaan tijdens het spel (als de telefoon dat toestaat)
   let schermSlot = null;
@@ -339,11 +343,13 @@
   }
 
   /* ---------- 8. Het kaartje met de timer ---------- */
-  let kaart = [], goed = [], klok = null, eindTijd = 0, tijdIsOp = false;
+  let kaart = [], goed = [], klok = null, eindTijd = 0, tijdIsOp = false, laatsteSeconde = -1;
   $('startBeurt').addEventListener('click', () => {
     const team = SPEL.teams[SPEL.beurt];
+    Geluid.ontgrendel();                         // iPhone: geluid mag alleen na een tik starten
     kaart = pot.trek(SPEL.namen);
     goed = kaart.map(() => false);
+    bewaarGebruikt();
     bewaarSpel();
     const bol = $('kaartBol');
     avatarIn(bol, team, 34);
@@ -353,6 +359,7 @@
     tekenKaart();
     $('tijdOp').classList.remove('aan');
     tijdIsOp = false;
+    laatsteSeconde = -1;
     toonScherm('kaart');
     eindTijd = Date.now() + SPEL.tijd * 1000;
     clearInterval(klok);
@@ -367,7 +374,7 @@
       b.className = 'naam' + (goed[i] ? ' goed' : '');
       b.setAttribute('aria-pressed', goed[i] ? 'true' : 'false');
       b.innerHTML = '<span class="rondje" style="color:#fff">' + (goed[i] ? VINK : '') + '</span><span style="flex-grow:1;min-width:0">' + esc(naam) + '</span>';
-      b.addEventListener('click', () => { goed[i] = !goed[i]; tekenKaart(); });
+      b.addEventListener('click', () => { goed[i] = !goed[i]; if (goed[i]) Geluid.ping(); tekenKaart(); });
       box.appendChild(b);
     });
     $('kaartGoed').textContent = goed.filter(Boolean).length;
@@ -380,23 +387,49 @@
     $('timerRing').setAttribute('stroke', kleur);
     $('timerRing').setAttribute('stroke-dashoffset', (188.5 * (1 - over / SPEL.tijd)).toFixed(1));
     $('timer').setAttribute('aria-label', over + ' seconden over');
+    if (over !== laatsteSeconde) {                 // tik in de laatste 5 seconden
+      laatsteSeconde = over;
+      if (over > 0 && over <= 5 && !tijdIsOp) Geluid.tik();
+    }
     if (over === 0 && !tijdIsOp) {
       tijdIsOp = true;
       clearInterval(klok);
       $('tijdOp').classList.add('aan');
-      piep();
+      Geluid.zoemer();
     }
   }
-  function piep() {   // kort signaal en trilling als de tijd op is
-    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* niet erg */ }
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      const ac = new AC(), osc = ac.createOscillator(), vol = ac.createGain();
-      osc.frequency.value = 880; osc.connect(vol); vol.connect(ac.destination);
-      vol.gain.setValueAtTime(0.25, ac.currentTime); vol.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.6);
-      osc.start(); osc.stop(ac.currentTime + 0.6);
-    } catch (e) { /* geen geluid mogelijk */ }
-  }
+  /* Geluiden, zelf gemaakt met de Web Audio API (geen geluidsbestanden nodig).
+     iPhone laat geluid pas toe na een tik, daarom ontgrendel() bij Start beurt.
+     Let op: met de stille-modus-schakelaar aan hoor je niets. */
+  const Geluid = (function () {
+    let ac = null;
+    function ontgrendel() {
+      try {
+        if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (ac.state === 'suspended') ac.resume();
+        const stil = ac.createBuffer(1, 1, 22050), bron = ac.createBufferSource();   // heel kort stil geluidje
+        bron.buffer = stil; bron.connect(ac.destination); bron.start(0);
+      } catch (e) { /* geen geluid mogelijk */ }
+    }
+    // één toon: frequentie (hoogte), duur in seconden, vorm en volume
+    function toon(hoogte, duur, vorm, volume) {
+      if (!ac || IN.geluid === false) return;
+      try {
+        const osc = ac.createOscillator(), vol = ac.createGain(), nu = ac.currentTime;
+        osc.type = vorm; osc.frequency.value = hoogte;
+        osc.connect(vol); vol.connect(ac.destination);
+        vol.gain.setValueAtTime(volume, nu);
+        vol.gain.exponentialRampToValueAtTime(0.001, nu + duur);
+        osc.start(nu); osc.stop(nu + duur);
+      } catch (e) { /* niet erg */ }
+    }
+    return {
+      ontgrendel: ontgrendel,
+      tik: () => toon(1000, 0.06, 'square', 0.12),
+      ping: () => toon(1320, 0.18, 'sine', 0.25),
+      zoemer: () => { toon(150, 0.9, 'sawtooth', 0.3); toon(155, 0.9, 'sawtooth', 0.2); }
+    };
+  })();
   $('stopTijd').addEventListener('click', () => { clearInterval(klok); toonUitslag(); });
   $('naarUitslag').addEventListener('click', toonUitslag);
 
@@ -427,6 +460,9 @@
   $('naarBord').addEventListener('click', async () => {
     if (bezig) return;
     bezig = true;
+    // kopie van het spel vóór deze beurt, voor "Vorige beurt terug"
+    const kopie = JSON.parse(JSON.stringify(SPEL)); delete kopie.vorige;
+    SPEL.vorige = kopie;
     const nr = SPEL.beurt, team = SPEL.teams[nr], stappen = goed.filter(Boolean).length;
     SPEL.rondeGoed[nr] = stappen;
     toonScherm('beurt');
@@ -448,6 +484,7 @@
       SPEL.ronde++;
       SPEL.rondeGoed = {};
       bewaarSpel();
+      if (winnaars.length) SPEL.vorige = null;   // na een celebration kan de beurt niet meer terug
       for (const w of winnaars) await celebration(w);
       if (SPEL.klaar) { bezig = false; toonEindstand(); return; }
     }
@@ -532,6 +569,25 @@
     tekenStand();
     knoppen([
       ['Verder spelen', 'hoofdknop', () => $('l-stand').classList.remove('aan')],
+      ['Geluid: ' + (IN.geluid === false ? 'uit' : 'aan'), 'tweedeknop', e => {
+        IN.geluid = IN.geluid === false;          // omzetten
+        bewaarIn();
+        e.currentTarget.textContent = 'Geluid: ' + (IN.geluid ? 'aan' : 'uit');
+      }],
+    ].concat(SPEL.vorige ? [
+      ['Vorige beurt terug', 'tweedeknop', () => {
+        SPEL = SPEL.vorige;                       // spel terugzetten naar vóór de laatste beurt
+        bewaarSpel();
+        $('l-stand').classList.remove('aan');
+        toonBeurt();
+      }]
+    ] : []).concat([
+      ['Alle namen weer vrijgeven', 'tweedeknop', e => {
+        const knop = e.currentTarget;
+        if (knop.dataset.zeker !== 'ja') { knop.dataset.zeker = 'ja'; knop.textContent = 'Zeker? Tik nog een keer'; knop.style.borderColor = '#e8412f'; return; }
+        geefNamenVrij();
+        knop.textContent = 'Alle namen zijn weer vrij'; knop.disabled = true; knop.style.borderColor = '';
+      }],
       ['Spel stoppen', 'tweedeknop', e => {
         // eerst tikken vraagt bevestiging, nog een keer tikken stopt echt
         const knop = e.currentTarget;
@@ -543,7 +599,7 @@
         }
         stopSpel();
       }]
-    ]);
+    ]));
     $('l-stand').classList.add('aan');
   });
   function toonEindstand() {
@@ -566,6 +622,11 @@
   }
 
   /* ---------- 14. Opstarten ---------- */
+  // Offline spelen: de service worker (sw.js) bewaart de app op de telefoon
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* lukt niet, dan gewoon online */ });
+  }
+
   async function start() {
     try {
       DATA = await Data.laad();
@@ -579,6 +640,10 @@
     // nieuwe categorieën (een CSV erbij) krijgen standaard hun eerste twee niveaus
     DATA.forEach(g => g.categorieen.forEach(c => { if (!(c.id in IN.keuze)) IN.keuze[c.id] = beschikbareNiveaus(c).slice(0, 2); }));
     const bewaard = lees('gimma-spel');
+    if (bewaard && bewaard.gebruikt) {                 // oude opslag: namen overzetten
+      bewaar('gimma-gebruikt', Array.from(new Set(gebruikteNamen().concat(bewaard.gebruikt))));
+      delete bewaard.gebruikt;
+    }
     if (bewaard && bewaard.teams && !bewaard.klaar) {     // lopend spel gaat verder na verversen
       SPEL = bewaard;
       maakSpelPot();
